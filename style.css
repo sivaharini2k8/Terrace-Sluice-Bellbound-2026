@@ -90,3 +90,35 @@ button:active { transform: scale(.98); }
   .wrap { padding: 9px; }
   button { flex: 1; }
 }
+/* PHASE 2 - MAIN SCREEN DESIGN */
+
+body {
+  background: linear-gradient(135deg, #102f35, #1b5555, #102b3b);
+  color: #ffffff;
+  font-family: 'Trebuchet MS', Arial, sans-serif;
+}
+
+.wrap {
+  max-width: 900px;
+  margin: 25px auto;
+  padding: 20px;
+  background: rgba(8, 35, 42, 0.92);
+  border: 2px solid #5bc9c9;
+  border-radius: 20px;
+  box-shadow: 0 0 25px rgba(65, 220, 220, 0.25);
+}
+
+h1 {
+  color: #8df5e9;
+  text-shadow: 0 0 12px rgba(91, 230, 220, 0.6);
+}
+
+button {
+  transition: 0.3s ease;
+}
+
+button:hover {
+  background: #27c5b9;
+  color: #102f35;
+  transform: translateY(-3px);
+}
