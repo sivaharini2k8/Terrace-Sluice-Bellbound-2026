@@ -1,0 +1,92 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #122126;
+  color: #f7f0d9;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+.wrap {
+  max-width: 920px;
+  margin: auto;
+  padding: 14px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+h1 {
+  font-size: clamp(20px, 4vw, 30px);
+  margin: 4px 0;
+}
+
+.subtitle, .instructions {
+  color: #bdc9bd;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hud, .controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tag {
+  background: #263d3d;
+  border: 1px solid #55716a;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0;
+  border: 2px solid #567267;
+  border-radius: 14px;
+  background: #243d36;
+  touch-action: manipulation;
+}
+
+.controls { margin: 10px 0; }
+
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-weight: 700;
+  background: #e7bb62;
+  color: #1b2926;
+  cursor: pointer;
+}
+
+button.alt {
+  background: #30494a;
+  color: #f7f0d9;
+  border: 1px solid #60766e;
+}
+
+button:active { transform: scale(.98); }
+
+#message {
+  background: #203438;
+  border: 1px solid #4d6860;
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 52px;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  .wrap { padding: 9px; }
+  button { flex: 1; }
+}

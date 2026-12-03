@@ -1,0 +1,493 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terrace Sluice - Bellbound</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #172b2b;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  color: #f5d47b;
+  margin: 20px 5px 8px;
+}
+
+.info {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin: 15px;
+}
+
+.info span {
+  background: #34534b;
+  padding: 10px 16px;
+  border-radius: 20px;
+}
+
+canvas {
+  display: block;
+  width: 95%;
+  max-width: 850px;
+  height: auto;
+  margin: 15px auto;
+  border: 3px solid #e8c777;
+  border-radius: 15px;
+  background: #9bc7a2;
+  touch-action: manipulation;
+}
+
+button {
+  padding: 12px 20px;
+  margin: 6px;
+  border: none;
+  border-radius: 10px;
+  background: #e8bd65;
+  color: #172b2b;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #ffe29a;
+}
+
+#message {
+  margin: 15px auto;
+  padding: 15px;
+  max-width: 850px;
+  background: #34534b;
+  border-radius: 10px;
+  min-height: 50px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🌾 TERRACE SLUICE</h1>
+<p>Bellbound - Action Puzzle Game</p>
+
+<div class="info">
+  <span id="level">LEVEL 1 / 10</span>
+  <span id="score">Bells: 0 / 3</span>
+  <span id="water">Water: Calm</span>
+</div>
+
+<canvas id="game" width="850" height="500"></canvas>
+
+<button onclick="showHint()">💡 Hint</button>
+<button onclick="restart()">↻ Restart</button>
+<button id="next" onclick="nextLevel()" hidden>Next Level →</button>
+<button onclick="toggleSound()" id="sound">🔊 Sound On</button>
+
+<div id="message">
+  Tap the bells in the correct order to open the acoustic gate!
+</div>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const bells = [
+  {x:200, y:220, frequency:392},
+  {x:350, y:190, frequency:440},
+  {x:500, y:220, frequency:494},
+  {x:650, y:190, frequency:587}
+];
+
+const patterns = {
+  1: [[0,2,1]],
+  2: [[1,3,0],[2,1,3,0]],
+  3: [[0,3,1],[3,0,2,1]],
+  4: [[2,0,3,1],[1,3,2,0]],
+  5: [[0,2,3],[3,1,0],[1,2,0,3]],
+  6: [[1,3,0,2],[2,0,3,1],[3,1,2,0]],
+  7: [[3,0,1,2],[0,3,2,1],[2,3,0,1]],
+  8: [[0,3,1],[2,1,3],[1,0,3,2],[3,2,0,1]],
+  9: [[3,1,0],[0,2,3,1],[2,3,1,0],[1,3,2,0]],
+  10: [[0,3,2,1],[2,0,3,1],[1,3,0,2],[3,1,2,0]]
+};
+
+const levelConfig = {
+  1: { title: "STARTER TERRACE", waterRate: 0, startMessage: "Level 1: Try 1 → 3 → 2" },
+  2: { title: "ADVANCED TERRACE", waterRate: 3.7, startMessage: "Level 2: Complete both bell sequences quickly!" },
+  3: { title: "LOWER WEIR", waterRate: 3.9, startMessage: "Level 3: Solve both bell rings before the weir fills!" },
+  4: { title: "MOSSY CANAL", waterRate: 4.0, startMessage: "Level 4: Two 4-bell sequences—keep pace with the water!" },
+  5: { title: "MIDWAY LOCK", waterRate: 3.6, startMessage: "Level 5: Unlock all 3 connected rings!" },
+  6: { title: "ECHOING BASIN", waterRate: 3.8, startMessage: "Level 6: Complete 3 full bell sequences!" },
+  7: { title: "HIGHLAND FLUME", waterRate: 4.2, startMessage: "Level 7: Faster runoff—solve all 3 rings quickly!" },
+  8: { title: "STORM RESERVOIR", waterRate: 4.0, startMessage: "Level 8: Hold the storm back across 4 bell rings!" },
+  9: { title: "MONSOON SPILLWAY", waterRate: 4.2, startMessage: "Level 9: Almost at the top—solve all 4 rings!" },
+  10: { title: "SUMMIT SLUICE", waterRate: 4.4, startMessage: "Level 10: Final gate! Complete all 4 rings to save the terraces!" }
+};
+
+const MAX_LEVEL = Object.keys(patterns).length;
+
+let level = 1;
+let ring = 0;
+let position = 0;
+let lit = [];
+let water = 0;
+let completed = false;
+let gameOver = false;
+let soundOn = true;
+let audio;
+
+function message(text) {
+  document.getElementById("message").textContent = text;
+}
+
+function playSound(frequency) {
+  if (!soundOn) return;
+
+  try {
+    audio = audio || new AudioContext();
+
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+
+    oscillator.frequency.value = frequency;
+    oscillator.type = "sine";
+
+    gain.gain.setValueAtTime(0.15, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001, audio.currentTime + 0.4
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+
+    oscillator.start();
+    oscillator.stop(audio.currentTime + 0.4);
+  } catch (e) {}
+}
+
+function update() {
+  document.getElementById("level").textContent =
+    "LEVEL " + level + " / " + MAX_LEVEL;
+
+  let total = patterns[level].flat().length;
+
+  let finished = patterns[level]
+    .slice(0, ring)
+    .flat().length + position;
+
+  document.getElementById("score").textContent =
+    "Bells: " + finished + " / " + total;
+
+  const rate = levelConfig[level].waterRate;
+
+  document.getElementById("water").textContent =
+    rate === 0 ? "Water: Calm" :
+    "Water: " + Math.max(0, Math.ceil(100-water)) + "% safe";
+
+  document.getElementById("next").hidden =
+    !completed || level >= MAX_LEVEL;
+}
+
+function currentPattern() {
+  return patterns[level][ring];
+}
+
+function hitBell(index) {
+  if (completed || gameOver) return;
+
+  playSound(bells[index].frequency);
+
+  if (index === currentPattern()[position]) {
+
+    lit.push(index);
+    position++;
+
+    message("Correct bell! Keep going...");
+
+    if (position === currentPattern().length) {
+
+      playSound(660);
+
+      if (ring < patterns[level].length - 1) {
+
+        ring++;
+        position = 0;
+        lit = [];
+
+        message("Chord unlocked! Solve the next ring!");
+
+      } else {
+
+        completed = true;
+
+        message(
+          level < MAX_LEVEL
+          ? "🎉 Level " + level + " completed! Gate opened!"
+          : "🏆 YOU WIN! All " + MAX_LEVEL + " gates are open!"
+        );
+      }
+    }
+
+  } else {
+
+    position = 0;
+    lit = [];
+
+    message("Wrong bell! Try the sequence again.");
+  }
+
+  update();
+  draw();
+}
+
+function draw() {
+
+  ctx.clearRect(0,0,850,500);
+
+  // Sky
+  let sky = ctx.createLinearGradient(0,0,0,500);
+  sky.addColorStop(0,"#a9d9d0");
+  sky.addColorStop(1,"#e4d69b");
+
+  ctx.fillStyle = sky;
+  ctx.fillRect(0,0,850,500);
+
+  // Hills
+  ctx.fillStyle = "#6a9960";
+  ctx.beginPath();
+  ctx.moveTo(0,250);
+  ctx.quadraticCurveTo(300,80,500,240);
+  ctx.quadraticCurveTo(700,120,850,220);
+  ctx.lineTo(850,500);
+  ctx.lineTo(0,500);
+  ctx.fill();
+
+  // Paddy terraces
+  for(let i=0;i<3;i++) {
+
+    let y = 330 + i*55;
+
+    ctx.fillStyle = i%2 ? "#9fba72" : "#7eaa69";
+
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.quadraticCurveTo(400,y-40,850,y);
+    ctx.lineTo(850,y+35);
+    ctx.lineTo(0,y+35);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e5d49a";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+
+  // Sluice channel
+  ctx.fillStyle = "#34564e";
+  ctx.fillRect(70,390,710,15);
+
+  // Gate
+  ctx.fillStyle = completed ? "#ffe28b" : "#657e6c";
+  ctx.fillRect(755,280,55,110);
+
+  // Bell support
+  ctx.strokeStyle = "#604d32";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(120,100);
+  ctx.lineTo(730,100);
+  ctx.stroke();
+
+  // Bells
+  bells.forEach((bell,i)=>{
+
+    ctx.strokeStyle = "#604d32";
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+    ctx.moveTo(bell.x,bell.y-100);
+    ctx.lineTo(bell.x,bell.y-15);
+    ctx.stroke();
+
+    ctx.fillStyle = lit.includes(i)
+      ? "#fff0a0" : "#d6a94f";
+
+    ctx.beginPath();
+    ctx.ellipse(
+      bell.x,bell.y+5,30,38,0,0,Math.PI*2
+    );
+    ctx.fill();
+
+    ctx.strokeStyle = "#fff3c4";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "#263b32";
+    ctx.font = "bold 22px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(i+1,bell.x,bell.y+12);
+
+  });
+
+  ctx.textAlign = "left";
+
+  // Water
+  ctx.fillStyle = "#378eaa";
+
+  if(levelConfig[level].waterRate > 0) {
+    ctx.fillRect(0,475,850,Math.min(25,water*0.25));
+  }
+
+  // Level title
+  ctx.fillStyle = "#263b32";
+  ctx.font = "bold 20px Arial";
+
+  ctx.fillText(
+    levelConfig[level].title,
+    25,40
+  );
+
+  // Completion and game-over screen
+  if(completed || gameOver) {
+
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(180,120,490,100);
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 30px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      completed ? "GATE UNLOCKED!" : "WATER OVERFLOW!",
+      425,175
+    );
+
+    ctx.textAlign = "left";
+  }
+}
+
+// Hint
+function showHint() {
+  if (completed || gameOver) return;
+
+  message(
+    "Hint: " +
+    currentPattern().map(x => x+1).join(" → ")
+  );
+}
+
+// Restart current level
+function restart() {
+
+  ring = 0;
+  position = 0;
+  lit = [];
+  water = 0;
+  completed = false;
+  gameOver = false;
+
+  message(levelConfig[level].startMessage);
+
+  update();
+  draw();
+}
+
+// Move to next level
+function nextLevel() {
+
+  if (completed && level < MAX_LEVEL) {
+
+    level++;
+
+    restart();
+  }
+}
+
+// Sound button
+function toggleSound() {
+
+  soundOn = !soundOn;
+
+  document.getElementById("sound").textContent =
+    soundOn ? "🔊 Sound On" : "🔇 Sound Off";
+}
+
+// Mouse and touch controls
+canvas.addEventListener("pointerdown", function(event) {
+
+  const rect = canvas.getBoundingClientRect();
+
+  const x = (event.clientX-rect.left)*850/rect.width;
+  const y = (event.clientY-rect.top)*500/rect.height;
+
+  const selected = bells.findIndex(b =>
+    Math.hypot(x-b.x,y-(b.y+5)) < 48
+  );
+
+  if(selected !== -1) {
+    hitBell(selected);
+  }
+
+});
+
+// Keyboard controls
+document.addEventListener("keydown",function(event) {
+
+  if("1234".includes(event.key)) {
+    hitBell(Number(event.key)-1);
+  }
+
+});
+
+// Water timer
+let lastTime = 0;
+
+function gameLoop(time) {
+
+  let delta = Math.min(
+    0.05,
+    (time-lastTime)/1000 || 0
+  );
+
+  lastTime = time;
+
+  if(
+    levelConfig[level].waterRate > 0 &&
+    !completed &&
+    !gameOver
+  ) {
+
+    water += delta * levelConfig[level].waterRate;
+
+    if(water >= 100) {
+
+      gameOver = true;
+
+      message("Water overflow! Restart and try again.");
+    }
+
+    update();
+    draw();
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Start game
+restart();
+requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>
